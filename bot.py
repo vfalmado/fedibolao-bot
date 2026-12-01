@@ -64,7 +64,11 @@ Acompanhem pela tag: #FediBolão
             "Authorization": f"Bearer {os.environ['MASTODON_TOKEN']}",
             "Idempotency-Key": f"{anterior}-{assinatura}",
         },
-        json={"status": mensagem, "visibility": "public"},
+        json={
+            "status": mensagem,
+            "spoiler_text": "Atualização FediBolão 2026 :loterias:",
+            "visibility": "public",
+        },
         timeout=30,
     )
     resposta.raise_for_status()
