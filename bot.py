@@ -1,50 +1,76 @@
-name: FediBolão
+import csv
+import hashlib
+import io
+import json
+import os
+import re
+from pathlib import Path
 
-on:
-  schedule:
-    - cron: '7 9,18 * * *'
-      timezone: America/Sao_Paulo
-  workflow_dispatch:
+import requests
 
-permissions:
-  contents: write
+CELULA_JOGOS = "E2"
+ESTADO = Path(__file__).resolve().with_name("fedi-bolao.estado")
 
-concurrency:
-  group: fedibolao
 
-jobs:
-  checar-planilha:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+def ler_celula(linhas, endereco):
+    letras, linha = re.fullmatch(r"([A-Z]+)([1-9]\d*)", endereco).groups()
+    coluna = 0
+    for letra in letras:
+        coluna = coluna * 26 + ord(letra) - ord("A") + 1
+    return linhas[int(linha) - 1][coluna - 1].strip()
 
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.repository.default_branch }}
 
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
+def salvar_estado(assinatura):
+    temporario = ESTADO.with_suffix(".tmp")
+    temporario.write_text(assinatura, encoding="utf-8")
+    temporario.replace(ESTADO)
 
-      - name: Instalar dependência
-        run: python -m pip install requests
 
-      - name: Checar a planilha
-        env:
-          PLANILHA_CSV: ${{ secrets.PLANILHA_CSV }}
-          PLANILHA_LINK: ${{ secrets.PLANILHA_LINK }}
-          CHAVE_PIX: ${{ secrets.CHAVE_PIX }}
-          MASTODON_URL: ${{ secrets.MASTODON_URL }}
-          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
-        run: python bot.py
+def main():
+    resposta = requests.get(os.environ["PLANILHA_CSV"], timeout=30)
+    resposta.raise_for_status()
+    linhas = list(csv.reader(io.StringIO(resposta.content.decode("utf-8-sig"))))
 
-      - name: Guardar o estado para a próxima execução
-        run: |
-          git add -- fedi-bolao.estado
-          if git diff --cached --quiet; then
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Atualiza estado do FediBolão"
-          git push origin HEAD
+    quantidade = ler_celula(linhas, CELULA_JOGOS)
+    if not re.fullmatch(r"[0-9]+", quantidade):
+        raise ValueError(f"{CELULA_JOGOS} precisa conter um número inteiro sem separadores")
+
+    assinatura = hashlib.sha256(json.dumps(linhas).encode()).hexdigest()
+    if not ESTADO.exists():
+        salvar_estado(assinatura)
+        return
+
+    anterior = ESTADO.read_text(encoding="utf-8").strip()
+    if assinatura == anterior:
+        return
+
+    mensagem = f"""Atualização FediBolão 2026
+Planilha de prestação de contas foi atualizada e agora temos o suficiente para {quantidade} jogos!
+Permanecemos com duas pessoas não identificadas. Por favor, manifestem-se: Anderson N R e Ronaldo e S V!
+
+Chave Pix: {os.environ["CHAVE_PIX"]}
+Valor de cada jogo: R$ 6,00
+Favor enviar o comprovante na DM pra registrar sua participação.
+
+Novos membros serão aceitos até 27/12
+
+Acompanhem pela tag: #FediBolão
+
+{os.environ["PLANILHA_LINK"]}"""
+
+    instancia = os.environ["MASTODON_URL"].rstrip("/")
+    resposta = requests.post(
+        f"{instancia}/api/v1/statuses",
+        headers={
+            "Authorization": f"Bearer {os.environ['MASTODON_TOKEN']}",
+            "Idempotency-Key": f"{anterior}-{assinatura}",
+        },
+        json={"status": mensagem, "visibility": "public"},
+        timeout=30,
+    )
+    resposta.raise_for_status()
+    salvar_estado(assinatura)
+
+
+if __name__ == "__main__":
+    main()
