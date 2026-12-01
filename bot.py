@@ -44,8 +44,7 @@ def main():
     if assinatura == anterior:
         return
 
-    mensagem = f"""Atualização FediBolão 2026
-Planilha de prestação de contas foi atualizada e agora temos o suficiente para {quantidade} jogos!
+    mensagem = f"""Planilha de prestação de contas foi atualizada e agora temos o suficiente para {quantidade} jogos!
 Permanecemos com duas pessoas não identificadas. Por favor, manifestem-se: Anderson N R e Ronaldo e S V!
 
 Chave Pix: {os.environ["CHAVE_PIX"]}
@@ -56,7 +55,7 @@ Novos membros serão aceitos até 27/12
 
 Acompanhem pela tag: #FediBolão
 
-{os.environ["PLANILHA_LINK"]}"""
+:sheets: {os.environ["PLANILHA_LINK"]}"""
 
     instancia = os.environ["MASTODON_URL"].rstrip("/")
     resposta = requests.post(
