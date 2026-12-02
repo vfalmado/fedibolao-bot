@@ -49,7 +49,7 @@ Permanecemos com duas pessoas não identificadas. Por favor, manifestem-se: Ande
 
 Chave Pix: {os.environ["CHAVE_PIX"]}
 Valor de cada jogo: R$ 6,00
-Favor enviar o comprovante na DM do @vitu@vitu.social.br pra registrar sua participação.
+Favor enviar o comprovante na DM pra registrar sua participação.
 
 Novos membros serão aceitos até 27/12
 
