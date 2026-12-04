@@ -2,8 +2,8 @@ name: FediBolão
 
 on:
   schedule:
-    # 09:07 e 18:07 no horário de Brasília (UTC−03:00).
-    - cron: '7 12,21 * * *'
+    - cron: '7 9,18 * * *'
+      timezone: America/Sao_Paulo
   workflow_dispatch:
 
 permissions:
