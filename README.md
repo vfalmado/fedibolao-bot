@@ -6,8 +6,8 @@ Bot em Python que acompanha a planilha pública de prestação de contas do Fedi
 
 - O GitHub Actions roda o bot diariamente às **9h07 e 18h07**, no fuso `America/Sao_Paulo`. Também é possível iniciar uma execução manualmente. [Workflow](.github/workflows/fedibolao.yml)
 - O bot lê a aba como CSV e usa a célula `E2` para obter a quantidade de jogos. Essa célula deve chegar no CSV como um inteiro sem separadores, por exemplo `1200`. [Código do bot](bot.py)
-- A primeira leitura, quando `fedi-bolao.estado` ainda não existe, apenas cria a referência inicial. A partir daí, qualquer mudança nos valores exportados da aba gera um post, mesmo quando a quantidade de jogos continua igual. Mudanças só na formatação ficam fora da comparação.
-- O workflow grava a assinatura da aba no repositório após a primeira leitura ou uma publicação bem-sucedida. Se o GoToSocial rejeitar a publicação, o estado anterior é preservado para a próxima tentativa.
+- A primeira leitura, quando `fedi-bolao.estado` ainda não existe, apenas cria a referência inicial. A partir daí, cada checagem publica um post. Quando os valores exportados da aba mudam, o post informa que a planilha foi atualizada. Quando estão iguais, o post informa que não houve novidades. A comparação leva em conta a aba inteira e ignora mudanças de formatação que não alteram o CSV.
+- O workflow grava a assinatura da aba no repositório após a primeira leitura ou após publicar uma atualização da planilha. Se o GoToSocial rejeitar a publicação, o estado anterior é preservado para a próxima tentativa.
 
 ## Configuração
 
@@ -25,7 +25,7 @@ Para gerar o token, entre nas configurações do GoToSocial com a conta do bot. 
 
 ## Executar e conferir
 
-Abra **Actions → FediBolão → Run workflow** na branch padrão. Uma execução bem-sucedida pode terminar sem post quando estiver registrando a referência inicial ou quando a aba estiver igual à leitura anterior. Para testar a publicação de ponta a ponta, rode o workflow manualmente depois de uma atualização real na planilha.
+Abra **Actions → FediBolão → Run workflow** na branch padrão. Quando já existe uma referência inicial, uma execução manual também publica um post público, mesmo que a planilha esteja igual.
 
 Se uma execução falhar, abra o log da etapa que falhou.
 

@@ -5,6 +5,7 @@ import json
 import os
 import re
 from pathlib import Path
+from uuid import uuid4
 
 import requests
 
@@ -41,10 +42,23 @@ def main():
         return
 
     anterior = ESTADO.read_text(encoding="utf-8").strip()
-    if assinatura == anterior:
-        return
+    houve_alteracoes = assinatura != anterior
+    if houve_alteracoes:
+        abertura = (
+            "Planilha de prestação de contas foi atualizada e "
+            f"agora temos o suficiente para {quantidade} jogos!"
+        )
+        chave_idempotencia = f"{anterior}-{assinatura}"
+    else:
+        abertura = (
+            "Não tivemos novas atualizações, então seguimos "
+            f"com o suficiente para {quantidade} jogos!"
+        )
+        execucao = os.getenv("GITHUB_RUN_ID") or uuid4().hex
+        tentativa = os.getenv("GITHUB_RUN_ATTEMPT", "1")
+        chave_idempotencia = f"sem-alteracoes-{execucao}-{tentativa}"
 
-    mensagem = f"""Planilha de prestação de contas foi atualizada e agora temos o suficiente para {quantidade} jogos!
+    mensagem = f"""{abertura}
 Permanecemos com duas pessoas não identificadas. Por favor, manifestem-se: Anderson N R e Ronaldo e S V!
 
 Chave Pix: {os.environ["CHAVE_PIX"]}
@@ -62,7 +76,7 @@ Acompanhem pela tag: #FediBolão
         f"{instancia}/api/v1/statuses",
         headers={
             "Authorization": f"Bearer {os.environ['MASTODON_TOKEN']}",
-            "Idempotency-Key": f"{anterior}-{assinatura}",
+            "Idempotency-Key": chave_idempotencia,
         },
         json={
             "status": mensagem,
@@ -72,7 +86,8 @@ Acompanhem pela tag: #FediBolão
         timeout=30,
     )
     resposta.raise_for_status()
-    salvar_estado(assinatura)
+    if houve_alteracoes:
+        salvar_estado(assinatura)
 
 
 if __name__ == "__main__":
