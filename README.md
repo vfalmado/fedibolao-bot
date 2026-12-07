@@ -4,7 +4,7 @@ Bot em Python que acompanha a planilha pública de prestação de contas do Fedi
 
 ## Como funciona
 
-- O GitHub Actions roda o bot diariamente às **9h07 e 18h07**, no fuso `America/Sao_Paulo`. Também é possível iniciar uma execução manualmente. [Workflow](.github/workflows/fedibolao.yml)
+- O GitHub Actions roda o bot diariamente às **9h23 e 18h41**, no fuso `America/Sao_Paulo`. Também é possível iniciar uma execução manualmente. [Workflow](.github/workflows/fedibolao.yml)
 - O bot lê a aba como CSV e usa a célula `E2` para obter a quantidade de jogos. Essa célula deve chegar no CSV como um inteiro sem separadores, por exemplo `1200`. [Código do bot](bot.py)
 - A primeira leitura, quando `fedi-bolao.estado` ainda não existe, apenas cria a referência inicial. A partir daí, cada checagem publica um post. Quando os valores exportados da aba mudam, o post informa que a planilha foi atualizada. Quando estão iguais, o post informa que não houve novidades. A comparação leva em conta a aba inteira e ignora mudanças de formatação que não alteram o CSV.
 - O workflow grava a assinatura da aba no repositório após a primeira leitura ou após publicar uma atualização da planilha. Se o GoToSocial rejeitar a publicação, o estado anterior é preservado para a próxima tentativa.
