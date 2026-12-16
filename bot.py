@@ -59,7 +59,7 @@ def main():
         chave_idempotencia = f"sem-alteracoes-{execucao}-{tentativa}"
 
     mensagem = f"""{abertura}
-Permanecemos com duas pessoas não identificadas. Por favor, manifestem-se: Anderson N R e Ronaldo e S V!
+Temos uma pessoa não identificada. Por favor, manifeste-se **Anderson N R**!
 
 Chave Pix: {os.environ["CHAVE_PIX"]}
 Valor de cada jogo: R$ 6,00
