@@ -59,8 +59,6 @@ def main():
         chave_idempotencia = f"sem-alteracoes-{execucao}-{tentativa}"
 
     mensagem = f"""{abertura}
-Temos uma pessoa não identificada. Por favor, manifeste-se até 18/12, **Anderson N R**!
-
 Chave Pix: {os.environ["CHAVE_PIX"]}
 Valor de cada jogo: R$ 6,00
 Favor enviar o comprovante na DM pra registrar sua participação.
