@@ -1,11 +1,6 @@
 name: FediBolão
 
 on:
-  schedule:
-    - cron: '23 9 * * *'
-      timezone: America/Sao_Paulo
-    - cron: '41 18 * * *'
-      timezone: America/Sao_Paulo
   workflow_dispatch:
 
 permissions:
