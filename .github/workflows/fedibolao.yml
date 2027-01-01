@@ -1,8 +1,7 @@
 name: FediBolão
 on:
-  # Agendamento desativado. Para habilitar futuramente, remova os dois comentários abaixo.
-  # schedule:
-  #   - cron: '3,13,23,33,41,53 * * * *'
+  schedule:
+    - cron: '3,13,23,33,41,53 * * * *'
   workflow_dispatch:
     inputs:
       edicao:
@@ -12,13 +11,13 @@ on:
       acao:
         description: Operação
         type: choice
-        options: [campanha, comunicado, encerrar]
+        options: [campanha, simular-campanha, validar, conexoes, status, pausar, ativar, comunicado, encerrar]
       enviar:
-        description: Publicar de verdade (desmarcado apenas simula)
+        description: Autorizar envio real ou ativação da agenda
         type: boolean
         default: false
       data:
-        description: Data opcional para simulação (AAAA-MM-DD)
+        description: Data local para simulação (AAAA-MM-DD ou AAAA-MM-DDTHH:MM)
         required: false
       texto:
         description: Comunicado público (não inclua dados privados)
@@ -45,10 +44,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install requests PyYAML
-      - run: python -m unittest
+      - run: python -m unittest -b
       - name: Processar edição
         env:
-          EDICAO: ${{ inputs.edicao || vars.FEDIBOLAO_EDICAO }}
+          EDICAO: ${{ inputs.edicao }}
           ACAO: ${{ inputs.acao }}
           ATIVO: ${{ vars.FEDIBOLAO_ATIVO }}
           ENVIAR: ${{ (github.event_name == 'schedule' || inputs.enviar) && 'sim' || 'nao' }}
@@ -60,15 +59,36 @@ jobs:
           MASTODON_URL: ${{ secrets.MASTODON_URL }}
           MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
         run: python bot.py
+      - uses: actions/upload-artifact@v4
+        if: inputs.acao == 'simular-campanha'
+        with:
+          name: simulacao
+          path: simulacao.txt
+          if-no-files-found: error
       - name: Guardar estado
         run: |
-          test -d estados || exit 0
-          git add -- estados
+          git add -- agenda.json
+          if test -d estados; then git add -- estados; fi
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Registra publicação do FediBolão"
+          git commit -m "Atualiza controle do FediBolão"
           git push origin HEAD
+      - name: Avisar sobre reduções e atrasos
+        if: always() && hashFiles('alertas.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          titulo="FediBolão — revisão necessária"
+          numero=$(gh issue list --state open --search "in:title $titulo" --json number,title --jq '.[] | select(.title=="FediBolão — revisão necessária") | .number' | head -1)
+          if [ -z "$numero" ]; then
+            gh issue create --title "$titulo" --body-file alertas.txt
+          else
+            anterior=$(gh issue view "$numero" --json body --jq .body)
+            if [ "$anterior" != "$(cat alertas.txt)" ]; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$numero" -f body="$(cat alertas.txt)" --silent
+            fi
+          fi
       - name: Alertar sobre falha de envio ou persistência
         if: failure() && (inputs.enviar || github.event_name == 'schedule')
         env:

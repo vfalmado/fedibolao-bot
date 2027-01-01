@@ -1,13 +1,13 @@
-# FediBolão 2.0
+# FediBolão 2.1
 
-Bot em Python para publicar no Fediverso via GoToSocial. O [workflow](.github/workflows/fedibolao.yml) vem **sem agendamento**. A execução manual simula por padrão. As datas e os preços dos exemplos são fictícios.
+Bot em Python para publicar no Fediverso via GoToSocial. O [workflow](.github/workflows/fedibolao.yml) vem **com a agenda de publicações pausada**. A execução manual simula por padrão. As datas e os preços dos exemplos são fictícios.
 
 ## Preparar uma edição
 
-1. Copie [lotofacil-2027.yaml](config/lotofacil-2027.yaml) para a aba de indicadores ou [mega-2027.yaml](config/mega-2027.yaml) para continuar lendo apenas E2. Salve a cópia em `config/` com um nome novo por concurso, usando letras minúsculas sem acentos, números e hífens.
+1. Comece com [modelo.yaml](config/modelo.yaml) ou copie [lotofacil-2027.yaml](config/lotofacil-2027.yaml) para a aba de indicadores ou [mega-2027.yaml](config/mega-2027.yaml) para continuar lendo apenas E2. Salve a cópia em `config/` com um nome novo por concurso, usando letras minúsculas sem acentos, números e hífens.
 2. Ajuste nome, CW, hashtag, preço, datas inclusivas, horários locais e fuso. Use preços sem separador de milhar. O campo `contagem_dias` define quando começa a contagem regressiva. Edite os [modelos](modelos/) preservando os campos entre chaves.
 3. Em **Settings → Secrets and variables → Actions → Secrets**, configure os cinco secrets abaixo. São os mesmos da versão anterior e atendem a uma edição por vez. Confira as URLs e o Pix antes de trocar de edição.
-4. Em **Actions → FediBolão → Run workflow**, informe o nome do arquivo sem a extensão. Deixe o envio desmarcado. Confira a prévia no passo **Processar edição**. Para testar outra data, use AAAA-MM-DD. A simulação usa o estado já salvo, oculta o Pix e o link e não grava nada.
+4. Em **Actions → FediBolão → Run workflow**, informe o nome do arquivo sem a extensão. Deixe o envio desmarcado. Confira a prévia no passo **Processar edição**. Para testar outra data, use AAAA-MM-DDTHH:MM no fuso local. Apenas a data representa meia-noite. A simulação usa o estado já salvo, oculta o Pix e o link e não grava nada.
 5. Para autorizar envios, crie a variável de repositório `FEDIBOLAO_ATIVO` em **Variables** com o valor `sim`. Para pausar, remova a variável ou mude para `nao`. Isso vale para as próximas execuções, inclusive comunicados. A variável sozinha não agenda nada.
 
 | Secret | Conteúdo |
@@ -32,19 +32,36 @@ Com os cabeçalhos na linha 1, os valores ficam em B2, B3 e B4. Jogos exige inte
 
 ## Operações manuais
 
-Marque **Publicar de verdade** somente após conferir a simulação. Limpe a data de teste. Os logs, os inputs e o histórico do repositório podem ser públicos.
+Marque **Autorizar envio real ou ativação da agenda** somente após conferir a simulação. Limpe a data de teste. Os logs, os inputs e o histórico do repositório podem ser públicos.
 
 - **campanha** aguarda o início. A primeira execução válida anuncia a abertura. Cada execução seguinte publica uma atualização ou confirma que não houve novidades. Qualquer mudança nos valores do CSV conta como atualização. O acréscimo de jogos aparece apenas se positivo.
-- **encerrar** antecipa o balanço final sem Pix. A edição fica encerrada. Normalmente, a primeira execução de campanha após o último dia de inscrições faz isso automaticamente. Sem agenda, é preciso executar manualmente.
+- **encerrar** antecipa o balanço final sem Pix. A edição fica encerrada. Normalmente, a primeira execução de campanha no limite de encerramento ou depois dele faz isso automaticamente. Sem agenda, é preciso executar manualmente.
 - **comunicado** envia o texto informado com o CW da edição, mesmo após o encerramento. Não consulta a planilha. O mesmo texto só é enviado uma vez por edição.
 
 O estado em `estados/<edicao>.json` guarda quantidade, assinatura do CSV e identificadores de publicação. O arquivo antigo `fedi-bolao.estado` é ignorado. Uma nova edição começa sem histórico. Repetir uma execução salva do Actions não repete o envio. Uma nova execução manual de campanha é um novo pedido de publicação.
 
-## Agendamento futuro
+## Painel da versão 2.1
 
-Defina `FEDIBOLAO_EDICAO` com o nome da edição sem extensão e confira a simulação antes de habilitar. Para habilitar, descomente as duas linhas de agenda no workflow e autorize os envios em `FEDIBOLAO_ATIVO`. O exemplo consulta os horários aproximadamente a cada dez minutos, inclusive fora da campanha, consumindo execuções do Actions. Ajuste a frequência se necessário.
+Em **Actions → FediBolão → Run workflow**, escolha a operação. Use a branch principal.
 
-O bot processa só o horário local mais recente já alcançado no dia, uma vez por horário. O GitHub pode atrasar ou pular execuções. O balanço sai na primeira execução após a virada do prazo. Depois, pause para economizar execuções. A pausa não cancela uma execução em andamento.
+| Operação | Resultado |
+|---|---|
+| `validar` | Confere campos, fuso, preço, datas, horários e referências das células sem acessar serviços. |
+| `simular-campanha` | Gera o artefato **simulacao** com simulacao.txt em UTF-8, exemplos cronológicos com dados fictícios e os modelos da edição. Os horários são ilustrativos. Dispensa credenciais e não altera a campanha. |
+| `conexoes` | Consulta o CSV e o endpoint de verificação da conta separadamente. Não publica nem testa a permissão de escrita. |
+| `status` | Mostra a edição agendada ou a pausa e a autorização global de envios. |
+| `ativar` | Exige edição própria, autorização marcada, FEDIBOLAO_ATIVO igual a sim e conexões válidas. Registra a edição e a hora de ativação sem postar. |
+| `pausar` | Limpa a agenda de qualquer edição, mesmo com o envio desmarcado. Não cancela uma execução já iniciada. |
+
+O arquivo [agenda.json](agenda.json) vazio (`{}`) bloqueia os posts automáticos. Ele é gerenciado pelo workflow. A variável FEDIBOLAO_ATIVO sozinha nunca cria uma agenda. Para trocar a edição ou interromper uma campanha use **pausar** antes de alterar os secrets. A variável funciona como bloqueio global adicional. Se usada sozinha, mantém o período agendado e o monitor pode apontar lacunas quando os envios forem liberados novamente.
+
+O GitHub verifica a agenda aproximadamente a cada dez minutos. Sem autorização global o job agendado é ignorado. Os limites opcionais `hora_inicio` e `hora_encerramento` usam HH:MM no fuso configurado. A abertura é inclusiva e o encerramento exclusivo. Sem eles, as datas abrangem dias inteiros. O primeiro horário de publicação elegível anuncia a abertura. O balanço sai na primeira execução a partir do limite final. O GitHub pode atrasar ou omitir execuções. O bot usa o último horário elegível do dia, sem repor todos os atrasados. Pause após o balanço.
+
+### Histórico e avisos
+
+Cada envio confirmado grava em `estados/<edicao>.json` o evento, a URL pública, data com deslocamento e fuso. Não há preenchimento retroativo. Se faltar a URL na resposta, confira o perfil antes de tentar de novo.
+
+A issue **FediBolão — revisão necessária** mostra reduções de jogos ou arrecadação em relação ao último estado confirmado e horários automáticos sem confirmação após 60 minutos. Uma redução por si só não bloqueia o envio. Uma arrecadação insuficiente bloqueia. O monitor roda nas próprias verificações agendadas durante a campanha, a partir da última ativação. Não detecta uma interrupção total do Actions enquanto ela durar. Confira os avisos no log e acompanhe as issues. A simulação não gera avisos externos.
 
 ## Falhas e testes
 

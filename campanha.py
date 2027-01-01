@@ -1,0 +1,74 @@
+"""Validação e controle local dos horários de uma edição."""
+import re
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+
+def hora(valor):
+    if not isinstance(valor, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", valor):
+        raise ValueError("Horário inválido. Use HH:MM entre aspas.")
+    return time.fromisoformat(valor)
+
+
+def validar(c):
+    campos = "nome cw hashtag valor_jogo inicio encerramento fuso horarios contagem_dias celulas"
+    if not isinstance(c, dict):
+        raise ValueError("Configuração vazia ou inválida")
+    for campo in campos.split():
+        if c.get(campo) is None or not str(c[campo]).strip():
+            raise ValueError(f"Campo obrigatório ausente: {campo}")
+    for campo in ("nome", "cw", "hashtag", "fuso"):
+        if not isinstance(c[campo], str):
+            raise ValueError(f"Texto inválido em {campo}")
+    try:
+        zona = ZoneInfo(c["fuso"])
+    except ZoneInfoNotFoundError:
+        raise ValueError("Fuso desconhecido") from None
+    for campo in ("inicio", "encerramento"):
+        c[campo] = date.fromisoformat(str(c[campo]))
+    c["abre"] = datetime.combine(c["inicio"], hora(c.get("hora_inicio", "00:00")), zona)
+    c["fecha"] = datetime.combine(c["encerramento"], hora(c.get("hora_encerramento", "00:00")), zona)
+    if "hora_encerramento" not in c:
+        c["fecha"] += timedelta(days=1)
+    if c["abre"] >= c["fecha"]:
+        raise ValueError("Datas ou horários invertidos")
+    if not isinstance(c["horarios"], list) or not c["horarios"]:
+        raise ValueError("Informe uma lista de horários")
+    c["horarios"] = sorted({hora(h) for h in c["horarios"]})
+    refs = c["celulas"]
+    if not isinstance(refs, dict) or "jogos" not in refs:
+        raise ValueError("Configure celulas.jogos")
+    for campo, ref in refs.items():
+        if campo not in ("jogos", "arrecadacao", "participantes") or not re.fullmatch(
+                r"[A-Z]{1,3}[1-9][0-9]{0,7}", str(ref)):
+            raise ValueError(f"Referência inválida em celulas.{campo}")
+    if len(set(refs.values())) != len(refs):
+        raise ValueError("Células repetidas")
+
+
+def turnos(c, desde, agora):
+    dia = max(desde.date(), c["inicio"])
+    while dia <= min(agora.date(), c["encerramento"]):
+        for h in c["horarios"]:
+            instante = datetime.combine(dia, h, c["abre"].tzinfo)
+            if desde <= instante <= agora and c["abre"] <= instante < c["fecha"]:
+                yield instante
+        dia += timedelta(days=1)
+
+
+def turno_id(instante):
+    return f"{instante.date()}-{instante.time()}"
+
+
+def atrasos(c, desde, agora, estado):
+    if estado.get("encerrado") or not c["abre"] <= agora < c["fecha"]:
+        return []
+    feitos = set(estado.get("eventos", []))
+    return [turno_id(t) for t in turnos(c, desde, agora - timedelta(minutes=60))
+            if turno_id(t) not in feitos]
+
+
+def reducoes(estado, dados):
+    from decimal import Decimal
+    return [k for k in ("jogos", "arrecadacao")
+            if k in dados and estado.get(k) is not None and dados[k] < Decimal(estado[k])]

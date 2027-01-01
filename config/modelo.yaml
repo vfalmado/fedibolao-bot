@@ -1,0 +1,18 @@
+# Copie para config/minha-edicao.yaml. Valores fictícios. Campos obrigatórios:
+nome: Concurso de exemplo
+cw: "FediBolão • Concurso de exemplo"
+hashtag: "#FediBolão"
+valor_jogo: "5.00"
+fuso: America/Sao_Paulo
+inicio: "2027-08-01"
+encerramento: "2027-08-30"
+horarios: ["09:23", "18:41"]
+contagem_dias: 3
+celulas:
+  jogos: B2  # obrigatório, inteiro
+  arrecadacao: B3  # opcional, valor sem símbolo monetário
+  participantes: B4  # opcional, inteiro
+# Limites opcionais em hora local. Início inclusivo e fim exclusivo.
+# Sem esses campos, vale o dia inteiro de cada data.
+hora_inicio: "09:00"
+hora_encerramento: "19:00"
