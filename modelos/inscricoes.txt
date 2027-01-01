@@ -1,0 +1,10 @@
+{abertura}
+
+Chave Pix: {pix}
+Valor de cada jogo: {valor}
+Favor enviar o comprovante na DM pra registrar sua participação.
+
+{prazo}
+
+Acompanhem pela tag: {hashtag}
+:sheets: {link}

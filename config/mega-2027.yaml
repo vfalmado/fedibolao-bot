@@ -1,0 +1,11 @@
+nome: Mega da Virada 2027
+inicio: "2027-11-01"
+encerramento: "2027-12-27"
+valor_jogo: "6.00"
+fuso: America/Sao_Paulo
+horarios: ["09:23", "18:41"]
+contagem_dias: 3
+hashtag: "#FediBolão"
+cw: "FediBolão • Mega da Virada 2027 :loterias:"
+celulas:
+  jogos: E2

@@ -1,47 +1,81 @@
 name: FediBolão
-
 on:
+  # Agendamento desativado. Para habilitar futuramente, remova os dois comentários abaixo.
+  # schedule:
+  #   - cron: '3,13,23,33,41,53 * * * *'
   workflow_dispatch:
+    inputs:
+      edicao:
+        description: Arquivo em config sem .yaml
+        required: true
+        default: lotofacil-2027
+      acao:
+        description: Operação
+        type: choice
+        options: [campanha, comunicado, encerrar]
+      enviar:
+        description: Publicar de verdade (desmarcado apenas simula)
+        type: boolean
+        default: false
+      data:
+        description: Data opcional para simulação (AAAA-MM-DD)
+        required: false
+      texto:
+        description: Comunicado público (não inclua dados privados)
+        required: false
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: fedibolao
+  cancel-in-progress: false
 
 jobs:
-  checar-planilha:
+  campanha:
+    if: github.event_name == 'workflow_dispatch' || vars.FEDIBOLAO_ATIVO == 'sim'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.event.repository.default_branch }}
-
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-
-      - name: Instalar dependência
-        run: python -m pip install requests
-
-      - name: Checar a planilha
+      - run: python -m pip install requests PyYAML
+      - run: python -m unittest
+      - name: Processar edição
         env:
+          EDICAO: ${{ inputs.edicao || vars.FEDIBOLAO_EDICAO }}
+          ACAO: ${{ inputs.acao }}
+          ATIVO: ${{ vars.FEDIBOLAO_ATIVO }}
+          ENVIAR: ${{ (github.event_name == 'schedule' || inputs.enviar) && 'sim' || 'nao' }}
+          DATA_TESTE: ${{ inputs.data }}
+          COMUNICADO: ${{ inputs.texto }}
           PLANILHA_CSV: ${{ secrets.PLANILHA_CSV }}
           PLANILHA_LINK: ${{ secrets.PLANILHA_LINK }}
           CHAVE_PIX: ${{ secrets.CHAVE_PIX }}
           MASTODON_URL: ${{ secrets.MASTODON_URL }}
           MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
         run: python bot.py
-
-      - name: Guardar o estado para a próxima execução
+      - name: Guardar estado
         run: |
-          git add -- fedi-bolao.estado
-          if git diff --cached --quiet; then
-            exit 0
-          fi
+          test -d estados || exit 0
+          git add -- estados
+          git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Atualiza estado do FediBolão"
+          git commit -m "Registra publicação do FediBolão"
           git push origin HEAD
+      - name: Alertar sobre falha de envio ou persistência
+        if: failure() && (inputs.enviar || github.event_name == 'schedule')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          titulo="Falha no FediBolão"
+          numero=$(gh issue list --state open --search "in:title $titulo" --json number,title --jq '.[] | select(.title=="Falha no FediBolão") | .number' | head -1)
+          if [ -z "$numero" ]; then
+            gh issue create --title "$titulo" --body "Confira $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID antes de repetir o envio."
+          fi

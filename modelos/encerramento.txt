@@ -1,0 +1,7 @@
+Inscrições encerradas para o bolão da {nome}!
+
+Temos o suficiente para {jogos}.{balanco}
+
+Obrigado a todos que participaram!
+{hashtag}
+:sheets: {link}

@@ -1,40 +1,60 @@
-# FediBolão Bot
+# FediBolão 2.0
 
-Bot em Python que acompanha a planilha pública de prestação de contas do FediBolão 2026 e publica atualizações no Fediverso por uma conta GoToSocial. O post informa quantos jogos podem ser comprados e inclui a chave Pix, o link da planilha e a hashtag #FediBolão. O aviso de conteúdo (CW) é `Atualização FediBolão 2026 :loterias:`.
+Bot em Python para publicar no Fediverso via GoToSocial. O [workflow](.github/workflows/fedibolao.yml) vem **sem agendamento**. A execução manual simula por padrão. As datas e os preços dos exemplos são fictícios.
 
-## Como funciona
+## Preparar uma edição
 
-- No GitHub Actions, o bot só é executado manualmente. [Workflow](.github/workflows/fedibolao.yml)
-- O bot lê a aba como CSV e usa a célula `E2` para obter a quantidade de jogos. Essa célula deve chegar no CSV como um inteiro sem separadores, por exemplo `1200`. [Código do bot](bot.py)
-- A primeira leitura, quando `fedi-bolao.estado` ainda não existe, apenas cria a referência inicial. A partir daí, cada checagem publica um post. Quando os valores exportados da aba mudam, o post informa que a planilha foi atualizada. Quando estão iguais, o post informa que não houve novidades. A comparação leva em conta a aba inteira e ignora mudanças de formatação que não alteram o CSV.
-- O workflow grava a assinatura da aba no repositório após a primeira leitura ou após publicar uma atualização da planilha. Se o GoToSocial rejeitar a publicação, o estado anterior é preservado para a próxima tentativa.
+1. Copie [lotofacil-2027.yaml](config/lotofacil-2027.yaml) para a aba de indicadores ou [mega-2027.yaml](config/mega-2027.yaml) para continuar lendo apenas E2. Salve a cópia em `config/` com um nome novo por concurso, usando letras minúsculas sem acentos, números e hífens.
+2. Ajuste nome, CW, hashtag, preço, datas inclusivas, horários locais e fuso. Use preços sem separador de milhar. O campo `contagem_dias` define quando começa a contagem regressiva. Edite os [modelos](modelos/) preservando os campos entre chaves.
+3. Em **Settings → Secrets and variables → Actions → Secrets**, configure os cinco secrets abaixo. São os mesmos da versão anterior e atendem a uma edição por vez. Confira as URLs e o Pix antes de trocar de edição.
+4. Em **Actions → FediBolão → Run workflow**, informe o nome do arquivo sem a extensão. Deixe o envio desmarcado. Confira a prévia no passo **Processar edição**. Para testar outra data, use AAAA-MM-DD. A simulação usa o estado já salvo, oculta o Pix e o link e não grava nada.
+5. Para autorizar envios, crie a variável de repositório `FEDIBOLAO_ATIVO` em **Variables** com o valor `sim`. Para pausar, remova a variável ou mude para `nao`. Isso vale para as próximas execuções, inclusive comunicados. A variável sozinha não agenda nada.
 
-## Configuração
+| Secret | Conteúdo |
+|---|---|
+| PLANILHA_CSV | URL HTTPS do CSV da aba, como `https://docs.google.com/spreadsheets/d/ID/export?format=csv&gid=GID` |
+| PLANILHA_LINK | Link público para prestação de contas |
+| CHAVE_PIX | Chave que será divulgada nos posts de inscrição |
+| MASTODON_URL | URL HTTPS da instância GoToSocial |
+| MASTODON_TOKEN | Token autorizado a publicar status |
 
-No GitHub, abra **Settings → Secrets and variables → Actions → New repository secret** e cadastre os cinco valores abaixo. Cole cada valor em uma única linha, sem aspas. Mantenha o token fora dos arquivos do repositório.
+### Aba BOT opcional
 
-| Segredo | Valor |
-| --- | --- |
-| `PLANILHA_CSV` | URL pública que baixa o CSV da aba, no formato `https://docs.google.com/spreadsheets/d/ID_DA_PLANILHA/export?format=csv&gid=ID_DA_ABA`. O `gid` deve apontar para a aba com a célula `E2`. |
-| `PLANILHA_LINK` | URL pública que abre a planilha no navegador. Esse é o endereço divulgado no post. |
-| `CHAVE_PIX` | Chave Pix que será exibida no post público. |
-| `MASTODON_URL` | URL base do GoToSocial, como `https://social.exemplo.org`, sem caminhos como `/settings`. Se o domínio da conta e o da API forem diferentes, use o da API. |
-| `MASTODON_TOKEN` | Token de acesso OAuth da conta que vai publicar, com escopo `write:statuses`. Cole somente o valor do token, sem o prefixo `Bearer`. |
+Use apenas dados públicos e agregados. A URL do CSV seleciona a aba. Exporte números sem símbolos de moeda ou separadores de milhar. Para centavos use ponto ou vírgula decimal. A arrecadação, quando presente, precisa cobrir os jogos informados.
 
-Para gerar o token, entre nas configurações do GoToSocial com a conta do bot. Em **Applications**, crie uma aplicação com escopo `write:statuses` e adicione `https://social.exemplo.org/settings/user/applications/callback` às URLs de retorno, usando o domínio da sua instância. Depois, abra os detalhes da aplicação, solicite um token de acesso com esse escopo e autorize a aplicação. [Documentação do GoToSocial](https://docs.gotosocial.org/en/stable/user_guide/settings/#applications)
+| A | B |
+|---|---|
+| Jogos | 125 |
+| Arrecadação | 750.00 |
+| Participantes | 42 |
 
-## Executar e conferir
+Com os cabeçalhos na linha 1, os valores ficam em B2, B3 e B4. Jogos exige inteiro não negativo. Participantes também exige inteiro quando preenchido. Remova as entradas opcionais de `celulas` ou deixe essas células vazias para omitir os indicadores do balanço.
 
-Abra **Actions → FediBolão → Run workflow** na branch padrão. Quando já existe uma referência inicial, uma execução manual também publica um post público, mesmo que a planilha esteja igual.
+## Operações manuais
 
-Se uma execução falhar, abra o log da etapa que falhou.
+Marque **Publicar de verdade** somente após conferir a simulação. Limpe a data de teste. Os logs, os inputs e o histórico do repositório podem ser públicos.
 
-| Erro | O que conferir |
-| --- | --- |
-| `MissingSchema` | Confira o segredo usado na chamada que falhou. O download usa `PLANILHA_CSV` e a publicação usa `MASTODON_URL`. Ambos devem começar com `https://`. |
-| Falha ao ler `E2` | Abra o link CSV em uma janela anônima. Confira se ele baixa a aba correta e se o quinto campo do segundo registro contém a quantidade como inteiro. |
-| HTTP `401` ou `403` ao publicar | Confira se o token está ativo, pertence à conta do bot e tem o escopo `write:statuses`. |
+- **campanha** aguarda o início. A primeira execução válida anuncia a abertura. Cada execução seguinte publica uma atualização ou confirma que não houve novidades. Qualquer mudança nos valores do CSV conta como atualização. O acréscimo de jogos aparece apenas se positivo.
+- **encerrar** antecipa o balanço final sem Pix. A edição fica encerrada. Normalmente, a primeira execução de campanha após o último dia de inscrições faz isso automaticamente. Sem agenda, é preciso executar manualmente.
+- **comunicado** envia o texto informado com o CW da edição, mesmo após o encerramento. Não consulta a planilha. O mesmo texto só é enviado uma vez por edição.
 
-## Licença
+O estado em `estados/<edicao>.json` guarda quantidade, assinatura do CSV e identificadores de publicação. O arquivo antigo `fedi-bolao.estado` é ignorado. Uma nova edição começa sem histórico. Repetir uma execução salva do Actions não repete o envio. Uma nova execução manual de campanha é um novo pedido de publicação.
 
-[GNU General Public License v3.0](LICENSE).
+## Agendamento futuro
+
+Defina `FEDIBOLAO_EDICAO` com o nome da edição sem extensão e confira a simulação antes de habilitar. Para habilitar, descomente as duas linhas de agenda no workflow e autorize os envios em `FEDIBOLAO_ATIVO`. O exemplo consulta os horários aproximadamente a cada dez minutos, inclusive fora da campanha, consumindo execuções do Actions. Ajuste a frequência se necessário.
+
+O bot processa só o horário local mais recente já alcançado no dia, uma vez por horário. O GitHub pode atrasar ou pular execuções. O balanço sai na primeira execução após a virada do prazo. Depois, pause para economizar execuções. A pausa não cancela uma execução em andamento.
+
+## Falhas e testes
+
+Em falha de uma execução de envio, o workflow tenta abrir uma issue pública com o link da execução, se ainda não houver uma aberta com o mesmo título. Habilite Issues e acompanhe as notificações do repositório. Feche a issue após resolver. Se o workflow nem iniciar, esse alerta não será gerado.
+
+O bot só grava o estado após resposta de sucesso e usa uma chave de idempotência por evento. Se a publicação funcionar e o push falhar, confira o perfil e reconcilie o estado antes de tentar novamente. A proteção do servidor contra duplicações pode expirar. A branch precisa aceitar commits do GitHub Actions.
+
+Com Python 3.12, execute os testes sem credenciais ou publicações reais.
+
+```sh
+python -m pip install requests PyYAML
+python -m unittest -v
+```
