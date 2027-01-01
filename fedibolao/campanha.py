@@ -10,10 +10,21 @@ def hora(valor):
     return time.fromisoformat(valor)
 
 
+def janela(limite):
+    anterior = limite.replace(day=1) - timedelta(days=1)
+    inicio = anterior.replace(day=min(anterior.day, limite.day))
+    return inicio, limite - timedelta(days=4)
+
+
 def validar(c):
     campos = "nome cw hashtag valor_jogo inicio encerramento fuso horarios contagem_dias celulas"
     if not isinstance(c, dict):
         raise ValueError("Configuração vazia ou inválida")
+    if "data_limite_apostas" in c:
+        if "inicio" in c or "encerramento" in c:
+            raise ValueError("Use data_limite_apostas ou datas explícitas, nunca ambas")
+        limite = date.fromisoformat(str(c["data_limite_apostas"]))
+        c["inicio"], c["encerramento"] = janela(limite)
     for campo in campos.split():
         if c.get(campo) is None or not str(c[campo]).strip():
             raise ValueError(f"Campo obrigatório ausente: {campo}")

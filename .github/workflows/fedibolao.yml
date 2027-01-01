@@ -24,8 +24,7 @@ on:
         required: false
 
 permissions:
-  contents: write
-  issues: write
+  contents: read
 
 concurrency:
   group: fedibolao
@@ -33,17 +32,21 @@ concurrency:
 
 jobs:
   campanha:
-    if: github.event_name == 'workflow_dispatch' || vars.FEDIBOLAO_ATIVO == 'sim'
+    if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'workflow_dispatch' || vars.FEDIBOLAO_ATIVO == 'sim')
+    outputs:
+      alterado: ${{ steps.diff.outputs.alterado }}
+      alerta: ${{ steps.avisos.outputs.alerta }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install requests PyYAML
+      - run: python -m pip install -r requirements.txt
       - run: python -m unittest -b
       - name: Processar edição
         env:
@@ -53,11 +56,11 @@ jobs:
           ENVIAR: ${{ (github.event_name == 'schedule' || inputs.enviar) && 'sim' || 'nao' }}
           DATA_TESTE: ${{ inputs.data }}
           COMUNICADO: ${{ inputs.texto }}
-          PLANILHA_CSV: ${{ secrets.PLANILHA_CSV }}
-          PLANILHA_LINK: ${{ secrets.PLANILHA_LINK }}
-          CHAVE_PIX: ${{ secrets.CHAVE_PIX }}
-          MASTODON_URL: ${{ secrets.MASTODON_URL }}
-          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
+          PLANILHA_CSV: ${{ (github.event_name == 'schedule' || inputs.acao == 'campanha' || inputs.acao == 'encerrar' || inputs.acao == 'conexoes' || inputs.acao == 'ativar') && secrets.PLANILHA_CSV || '' }}
+          PLANILHA_LINK: ${{ (github.event_name == 'schedule' || inputs.enviar && (inputs.acao == 'campanha' || inputs.acao == 'ativar' || inputs.acao == 'encerrar')) && secrets.PLANILHA_LINK || '' }}
+          CHAVE_PIX: ${{ (github.event_name == 'schedule' || inputs.enviar && (inputs.acao == 'campanha' || inputs.acao == 'ativar')) && secrets.CHAVE_PIX || '' }}
+          MASTODON_URL: ${{ (github.event_name == 'schedule' || inputs.acao == 'conexoes' || inputs.enviar && contains(fromJSON('["campanha","ativar","encerrar","comunicado"]'), inputs.acao)) && secrets.MASTODON_URL || '' }}
+          MASTODON_TOKEN: ${{ (github.event_name == 'schedule' || inputs.acao == 'conexoes' || inputs.enviar && contains(fromJSON('["campanha","ativar","encerrar","comunicado"]'), inputs.acao)) && secrets.MASTODON_TOKEN || '' }}
         run: python bot.py
       - uses: actions/upload-artifact@v4
         if: inputs.acao == 'simular-campanha'
@@ -65,20 +68,62 @@ jobs:
           name: simulacao
           path: simulacao.txt
           if-no-files-found: error
-      - name: Guardar estado
+      - name: Preparar recuperação
+        id: diff
         run: |
           git add -- agenda.json
           if test -d estados; then git add -- estados; fi
           git diff --cached --quiet && exit 0
+          git diff --cached --binary > controle.patch
+          echo "alterado=sim" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.diff.outputs.alterado == 'sim'
+        with:
+          name: controle-${{ github.run_attempt }}
+          path: controle.patch
+          retention-days: 7
+          if-no-files-found: error
+      - id: avisos
+        if: always() && hashFiles('alertas.txt') != ''
+        run: echo "alerta=$(head -c 4000 alertas.txt | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+
+  salvar:
+    needs: campanha
+    if: needs.campanha.outputs.alterado == 'sim'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/download-artifact@v5
+        with:
+          name: controle-${{ github.run_attempt }}
+      - name: Salvar alterações confirmadas
+        run: |
+          git apply --index --include=agenda.json --include='estados/*.json' controle.patch
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Atualiza controle do FediBolão"
           git push origin HEAD
+
+  avisar:
+    needs: [campanha, salvar]
+    if: always() && (needs.campanha.outputs.alerta != '' || (contains(needs.*.result, 'failure') && (inputs.enviar || github.event_name == 'schedule')))
+    permissions:
+      issues: write
+    runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
+      ALERTA: ${{ needs.campanha.outputs.alerta }}
+    steps:
       - name: Avisar sobre reduções e atrasos
-        if: always() && hashFiles('alertas.txt') != ''
+        if: env.ALERTA != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          echo "$ALERTA" > alertas.txt
           titulo="FediBolão — revisão necessária"
           numero=$(gh issue list --state open --search "in:title $titulo" --json number,title --jq '.[] | select(.title=="FediBolão — revisão necessária") | .number' | head -1)
           if [ -z "$numero" ]; then
@@ -90,7 +135,7 @@ jobs:
             fi
           fi
       - name: Alertar sobre falha de envio ou persistência
-        if: failure() && (inputs.enviar || github.event_name == 'schedule')
+        if: always() && contains(needs.*.result, 'failure') && (inputs.enviar || github.event_name == 'schedule')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

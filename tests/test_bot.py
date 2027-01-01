@@ -6,22 +6,32 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-import bot
+import json
+import shutil
+from datetime import timedelta
+
+import requests
+import yaml
+
+from fedibolao import app as bot
+from fedibolao import estado, leitura, textos
 
 
 class Campanha(unittest.TestCase):
     def setUp(self):
         pasta = self.enterContext(TemporaryDirectory())
         self.base = Path(pasta)
-        for nome in ("config", "modelos"):
-            (self.base / nome).symlink_to(bot.BASE / nome)
-        self.enterContext(patch.object(bot, "BASE", self.base))
+        shutil.copytree(bot.BASE / "config", self.base / "config")
+        shutil.copytree(Path(__file__).parent / "fixtures", self.base / "config", dirs_exist_ok=True)
+        (self.base / "modelos").symlink_to(bot.BASE / "modelos")
+        for modulo in (bot, estado, leitura, textos):
+            self.enterContext(patch.object(modulo, "BASE", self.base))
         self.enterContext(patch.dict(os.environ, dict(
             EDICAO="lotofacil-2027", PLANILHA_CSV="csv", PLANILHA_LINK="link",
             CHAVE_PIX="privado", MASTODON_URL="https://teste", MASTODON_TOKEN="fake",
             ENVIAR="sim", ATIVO="sim", GITHUB_EVENT_NAME="schedule"), clear=True))
-        self.get = self.enterContext(patch("bot.requests.get"))
-        self.post = self.enterContext(patch("bot.requests.post"))
+        self.get = self.enterContext(patch("requests.get"))
+        self.post = self.enterContext(patch("requests.post"))
         self.post.return_value.status_code = 200
         self.post.return_value.json.return_value = {"url": "https://teste/posts/123"}
         bot.salvar(self.base / "agenda.json", dict(edicao="lotofacil-2027", desde="2027-07-30T00:00:00-03:00"))
@@ -83,9 +93,9 @@ class Campanha(unittest.TestCase):
         c = bot.configurar("lotofacil-2027")
         for csv in ("", "a,b\nj,-5", "a,b\nj,2\nr,1", "a,b\nj,1.5"):
             with self.assertRaises(ValueError):
-                bot.ler_csv(csv, c)
-        self.assertEqual(bot.ler_csv("a,b\nj,0", c)["jogos"], 0)
-        self.assertEqual(bot.ler_csv("a\n,,,,3", bot.configurar("mega-2027"))["jogos"], 3)
+                leitura.ler_csv(csv, c)
+        self.assertEqual(leitura.ler_csv("a,b\nj,0", c)["jogos"], 0)
+        self.assertEqual(leitura.ler_csv("a\n,,,,3", bot.configurar("mega-2027"))["jogos"], 3)
 
     def test_manual(self):
         os.environ.update(GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_RUN_ID="123")
@@ -111,14 +121,14 @@ class Campanha(unittest.TestCase):
         self.post.assert_not_called()
 
     def test_simulacao_por_padrao(self):
-        arquivo = Path(__file__).parent / ".github/workflows/fedibolao.yml"
-        workflow = bot.yaml.load(arquivo.read_text(), Loader=bot.yaml.BaseLoader)
+        arquivo = Path(__file__).resolve().parents[1] / ".github/workflows/fedibolao.yml"
+        workflow = yaml.load(arquivo.read_text(), Loader=yaml.BaseLoader)
         self.assertEqual(workflow["on"]["workflow_dispatch"]["inputs"]["enviar"]["default"], "false")
 
     def test_controle(self):
         os.environ.update(GITHUB_EVENT_NAME="workflow_dispatch", ACAO="pausar", ENVIAR="nao")
         self.rodar(1)
-        self.assertEqual(bot.json.loads((self.base / "agenda.json").read_text()), {})
+        self.assertEqual(json.loads((self.base / "agenda.json").read_text()), {})
         os.environ.update(GITHUB_EVENT_NAME="schedule", ENVIAR="sim")
         self.rodar(3)
         self.get.assert_not_called()
@@ -156,9 +166,9 @@ class Campanha(unittest.TestCase):
         for campo, valor in [("nome", None), ("inicio", "2028-02-01"),
                              ("horarios", ["24:00"]), ("hora_inicio", "1:30"),
                              ("celulas", {"jogos": "1B"})]:
-            c = bot.yaml.safe_load((self.base / "config/modelo.yaml").read_text())
+            c = yaml.safe_load((self.base / "config/modelo.yaml").read_text())
             c[campo] = valor
-            with patch("bot.yaml.safe_load", return_value=c), self.assertRaises(ValueError):
+            with patch("yaml.safe_load", return_value=c), self.assertRaises(ValueError):
                 self.rodar(1)
         self.get.assert_not_called()
         self.post.assert_not_called()
@@ -168,7 +178,7 @@ class Campanha(unittest.TestCase):
         r = self.get.return_value
         r.json.return_value = {"id": "2"}
         r.status_code = 200
-        self.get.side_effect = [bot.requests.Timeout("privado"), r]
+        self.get.side_effect = [requests.Timeout("privado"), r]
         with patch("builtins.print") as saida, self.assertRaises(ValueError):
             self.rodar(1)
         self.assertIn("falhou", str(saida.call_args_list))
@@ -195,7 +205,7 @@ class Campanha(unittest.TestCase):
         self.rodar(1, 19)
         alerta = (self.base / "alertas.txt").read_text()
         self.assertIn("jogos, arrecadacao", alerta)
-        estado = bot.json.loads((self.base / "estados/lotofacil-2027.json").read_text())
+        estado = json.loads((self.base / "estados/lotofacil-2027.json").read_text())
         self.assertEqual(len(estado["historico"]), 2)
         item = estado["historico"][0]
         self.assertEqual(item["url"], "https://teste/posts/123")
@@ -205,8 +215,8 @@ class Campanha(unittest.TestCase):
     def test_monitor(self):
         c = bot.configurar("modelo")
         inicio = c["abre"]
-        limite = inicio + bot.timedelta(minutes=83)
-        self.assertFalse(bot.atrasos(c, inicio, limite - bot.timedelta(seconds=1), {}))
+        limite = inicio + timedelta(minutes=83)
+        self.assertFalse(bot.atrasos(c, inicio, limite - timedelta(seconds=1), {}))
         faltas = bot.atrasos(c, inicio, limite, {})
         self.assertEqual(faltas, ["2027-08-01-09:23:00"])
         self.assertFalse(bot.atrasos(c, inicio, limite, {"eventos": faltas}))
@@ -226,3 +236,49 @@ class Campanha(unittest.TestCase):
         self.rodar(1)
         self.get.assert_not_called()
         self.post.assert_not_called()
+
+    def test_timeout_sem_estado(self):
+        self.post.side_effect = requests.Timeout("rede")
+        with self.assertRaises(requests.Timeout):
+            self.rodar(1)
+        self.assertFalse((self.base / "estados").exists())
+        chave = self.post.call_args.kwargs["headers"]["Idempotency-Key"]
+        self.post.side_effect = None
+        self.rodar(1)
+        self.assertEqual(chave, self.post.call_args.kwargs["headers"]["Idempotency-Key"])
+
+    def test_sem_credenciais_na_simulacao(self):
+        os.environ.update(GITHUB_EVENT_NAME="workflow_dispatch", ACAO="simular-campanha")
+        self.rodar(1)
+        texto = (self.base / "simulacao.txt").read_text()
+        for campo in ("MASTODON_TOKEN", "CHAVE_PIX", "PLANILHA_LINK"):
+            self.assertNotIn(os.environ[campo], texto)
+        self.post.assert_not_called()
+
+    def test_rejeitar_url_com_segredo(self):
+        self.post.return_value.json.return_value = {"url": "https://teste/p?token=fake"}
+        with self.assertRaisesRegex(ValueError, "URL inesperada"):
+            self.rodar(1)
+        self.assertFalse((self.base / "estados").exists())
+
+    def test_recuperar_sem_repostar(self):
+        import subprocess
+
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=self.base)
+
+        git("init", "-q")
+        self.rodar(1)
+        git("add", "estados")
+        copia = git("diff", "--cached", "--binary")
+        self.assertNotIn(b"privado", copia)
+        self.assertNotIn(b"fake", copia)
+        # Outro checkout com o estado anterior ao push.
+        (self.base / "controle.patch").write_bytes(copia)
+        git("rm", "-q", "-f", "--", "estados/lotofacil-2027.json")
+        args = ("--index", "--include=estados/*.json", "controle.patch")
+        git("apply", "--check", *args)
+        git("apply", *args)
+        self.rodar(1)
+        self.post.assert_called_once()
+        self.assertIn(b"https://teste/posts/123", git("diff", "--cached"))
