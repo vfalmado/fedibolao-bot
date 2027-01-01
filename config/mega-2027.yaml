@@ -9,4 +9,6 @@ contagem_dias: 3
 hashtag: "#FediBolão"
 cw: "FediBolão • Mega da Virada 2027 :loterias:"
 celulas:
-  jogos: E2
+  jogos: B2
+  arrecadacao: B3
+  participantes: B4

@@ -1,10 +1,16 @@
-# FediBolão 2.2
+# FediBolão 2.3
 
 Bot em Python para publicar no Fediverso via GoToSocial. O [workflow](.github/workflows/fedibolao.yml) vem **com a agenda de publicações pausada**. A execução manual simula por padrão. As datas e os preços dos exemplos são fictícios.
 
+## Planilhas de administração e prestação de contas
+
+Use o [guia de instalação e operação](docs/planilhas.md) e o [modelo para Apps Script](planilhas/FediBolao.js). O administrador escolhe quando atualizar os dados públicos e quando habilitar as cópias privadas. Os pagamentos iniciais devem cobrir pelo menos um jogo. Os adicionais são livres após confirmação. O aporte do organizador completa o próximo jogo sem criar participação. O rateio é igual por pessoa confirmada e exige decisão do administrador.
+
+**Migração da Mega da Virada**. A configuração agora usa B2, B3 e B4 da aba BOT. Antes de ativar, ajuste o CSV da edição ou mantenha a referência antiga apenas em uma configuração própria.
+
 ## Preparar uma edição
 
-1. Comece com [modelo.yaml](config/modelo.yaml) ou copie [lotofacil-2027.yaml](config/lotofacil-2027.yaml) para a aba de indicadores ou [mega-2027.yaml](config/mega-2027.yaml) para continuar lendo apenas E2. Salve a cópia em `config/` com um nome novo por concurso, usando letras minúsculas sem acentos, números e hífens.
+1. Comece com [modelo.yaml](config/modelo.yaml) ou copie [lotofacil-2027.yaml](config/lotofacil-2027.yaml) ou [mega-2027.yaml](config/mega-2027.yaml). Salve a cópia em `config/` com um nome novo por concurso, usando letras minúsculas sem acentos, números e hífens.
 2. Ajuste nome, CW, hashtag, preço, data limite das apostas, horários locais e fuso. Use preços sem separador de milhar. O campo `contagem_dias` define quando começa a contagem regressiva. Edite os [modelos](modelos/) preservando os campos entre chaves.
 3. Em **Settings → Secrets and variables → Actions → Secrets**, configure os cinco secrets abaixo. São os mesmos da versão anterior e atendem a uma edição por vez. Confira as URLs e o Pix antes de trocar de edição.
 4. Em **Actions → FediBolão → Run workflow**, informe o nome do arquivo sem a extensão. Deixe o envio desmarcado. Confira a prévia no passo **Processar edição**. Para testar outra data, use AAAA-MM-DDTHH:MM no fuso local. Apenas a data representa meia-noite. A simulação usa o estado já salvo, oculta o Pix e o link e não grava nada.
@@ -18,7 +24,7 @@ Bot em Python para publicar no Fediverso via GoToSocial. O [workflow](.github/wo
 | MASTODON_URL | URL HTTPS da instância GoToSocial |
 | MASTODON_TOKEN | Token autorizado a publicar status |
 
-### Aba BOT opcional
+### Aba BOT
 
 Use apenas dados públicos e agregados. A URL do CSV seleciona a aba. Exporte números sem símbolos de moeda ou separadores de milhar. Para centavos use ponto ou vírgula decimal. A arrecadação, quando presente, precisa cobrir os jogos informados.
 
@@ -40,7 +46,7 @@ Marque **Autorizar envio real ou ativação da agenda** somente após conferir a
 
 O estado em `estados/<edicao>.json` guarda quantidade, assinatura do CSV e identificadores de publicação. Uma nova edição começa sem histórico. Repetir uma execução salva do Actions não repete o envio. Uma nova execução manual de campanha é um novo pedido de publicação.
 
-## Painel da versão 2.2
+## Painel da versão 2.3
 
 Em **Actions → FediBolão → Run workflow**, escolha a operação. Use a branch principal.
 
@@ -69,7 +75,7 @@ Em falha de uma execução de envio, o workflow tenta abrir uma issue pública c
 
 O bot só grava o estado após resposta de sucesso e usa uma chave de idempotência por evento. Se a publicação funcionar e o push falhar, confira o perfil e [reconcilie o estado](docs/recuperacao.md) antes de tentar novamente. A proteção do servidor contra duplicações pode expirar. A branch precisa aceitar commits do GitHub Actions.
 
-Com Python 3.12, execute os testes sem credenciais ou publicações reais.
+Com Python 3.12 e Node.js 22, execute os testes sem credenciais ou publicações reais.
 
 ```sh
 python -m pip install -r requirements.txt

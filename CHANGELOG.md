@@ -2,6 +2,14 @@
 
 ## Não lançado
 
+## 2.3.0
+
+- Modelo de administração privada com prestação de contas separada, identificadores permanentes e auditoria de pagamentos por Pix.
+- Contribuição inicial mínima de um jogo, adicionais livres e aporte complementar do organizador após conciliação.
+- Orçamento, registro de apostas, prêmios e rateio igualitário com decisão humana e conciliação de centavos.
+- A Mega da Virada passa a ler B2, B3 e B4 da aba BOT. Migre a planilha antes de ativar.
+- Backup privado opcional, testes financeiros e verificação local do CSV público.
+
 ## 2.2.0
 
 - As edições calculam a abertura e o encerramento das inscrições a partir da data limite das apostas. Os prazos de 2027 são provisórios.

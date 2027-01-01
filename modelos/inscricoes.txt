@@ -1,7 +1,9 @@
 {abertura}
 
 Chave Pix: {pix}
-Valor de cada jogo: {valor}
+Contribuição inicial mínima: {valor}
+Após a confirmação, contribua com qualquer valor positivo.
+O rateio é igual por participante, independentemente do valor contribuído.
 Favor enviar o comprovante na DM pra registrar sua participação.
 
 {prazo}

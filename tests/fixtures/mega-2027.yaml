@@ -1,0 +1,12 @@
+nome: Mega da Virada 2027
+# Referência provisória. Confira o último dia de apostas antes de ativar.
+# Abre um mês civil antes e encerra quatro dias antes desta data.
+data_limite_apostas: "2027-12-31"
+valor_jogo: "6.00"
+fuso: America/Sao_Paulo
+horarios: ["09:23", "18:41"]
+contagem_dias: 3
+hashtag: "#FediBolão"
+cw: "FediBolão • Mega da Virada 2027 :loterias:"
+celulas:
+  jogos: E2

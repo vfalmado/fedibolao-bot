@@ -15,4 +15,8 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - run: python -m pip check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/planilhas.test.js
       - run: python -m unittest -b

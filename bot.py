@@ -1,4 +1,4 @@
-"""Ponto de entrada do FediBolão 2.2."""
+"""Ponto de entrada do FediBolão 2.3."""
 import requests
 
 from fedibolao.app import executar
