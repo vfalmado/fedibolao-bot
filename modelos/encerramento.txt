@@ -1,4 +1,4 @@
-Inscrições encerradas para o bolão da {nome}!
+Inscrições encerradas!
 
 Temos o suficiente para {jogos}.{balanco}
 

@@ -104,13 +104,13 @@ def mensagem(c, dados, estado, hoje, final, simular):
     if "assinatura" in estado:
         tipo = "sem-alteracoes" if estado["assinatura"] == dados["assinatura"] else "atualizado"
     delta = dados["jogos"] - estado.get("jogos", dados["jogos"])
-    evolucao = f"Conseguimos mais {jogos(delta)}! " if delta > 0 else ""
+    evolucao = f"Conseguimos mais {jogos(delta)} e agora temos" if delta > 0 else "Temos"
     dias = (c["encerramento"] - hoje).days
     prazo = f"Novos membros serão aceitos até {c['encerramento']:%d/%m}."
     if dias == 0:
         prazo = "As inscrições terminam hoje!"
     elif dias <= c["contagem_dias"]:
-        prazo = ("Falta 1 dia" if dias == 1 else f"Faltam {dias} dias") + " para o encerramento."
+        prazo = ("Falta 1 dia" if dias == 1 else f"Faltam {dias} dias") + " para o encerramento das inscrições."
     return modelo("inscricoes", abertura=modelo(tipo, evolucao=evolucao, **campos),
                   pix="[Pix]" if simular else variavel("CHAVE_PIX"),
                   valor=reais(c["valor_jogo"]), prazo=prazo, **campos)

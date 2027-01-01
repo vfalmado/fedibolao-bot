@@ -40,10 +40,11 @@ class Campanha(unittest.TestCase):
         self.assertEqual(self.post.call_count, 1)
         self.rodar(1, 19)
         self.assertIn("Sem novidades", self.texto())
+        self.assertNotIn("Lotofácil", self.texto())
         self.get.return_value.content = b"A,B\nj,12\nr,42\np,5"
         self.rodar(29)
-        self.assertIn("mais 2 jogos", self.texto())
-        self.assertIn("Falta 1 dia", self.texto())
+        self.assertIn("mais 2 jogos e agora temos o suficiente para 12 jogos.", self.texto())
+        self.assertIn("Falta 1 dia para o encerramento das inscrições.", self.texto())
         self.rodar(30)
         self.assertIn("hoje", self.texto())
         self.rodar(31)

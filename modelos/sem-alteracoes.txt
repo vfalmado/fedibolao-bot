@@ -1,1 +1,1 @@
-Sem novidades na planilha. Seguimos com o suficiente para {jogos} da {nome}.
+Sem novidades na planilha. Seguimos com o suficiente para {jogos}.
