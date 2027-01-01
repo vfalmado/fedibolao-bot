@@ -24,9 +24,9 @@ class Publicacao(unittest.TestCase):
         script = """
         const {apurar} = require('./planilhas/FediBolao')
         console.log(JSON.stringify(apurar({
-          CONFIG: [['lf','Lotofácil',3.5,'2027-09-07','PENDENTE','privado']],
+          CONFIG: [['lotofacil-2027','Lotofácil',3.5,'2027-09-07','PENDENTE','privado']],
           PARTICIPANTES: [['@ana@rede.test','Nome Civil','P-1']],
-          PAGAMENTOS: [[1,'P-1','pixsecreto',7,true,true,true,'Nome Civil','conta']],
+          PAGAMENTOS: [[1,'P-1','pixsecreto',7,true,true,true,'Nome Civil','conta','2027-08-10']],
           APOSTAS: [[123,1,3.5,'reciboprivado']], PREMIACOES: [], REPASSES: []
         }).publico))
         """
@@ -47,11 +47,34 @@ class Publicacao(unittest.TestCase):
             if nome == "PARTICIPANTES":
                 self.assertIn("@ana@rede.test,1,7", texto)
             if nome == "BOT":
-                for edicao in ("lotofacil-2027", "mega-2027", "modelo"):
-                    c = configurar(edicao)
-                    c["valor_jogo"] = type(c["valor_jogo"])("3.50")
-                    dados = ler_csv(texto, c)
-                    self.assertEqual((dados["jogos"], dados["arrecadacao"], dados["participantes"]), (2, 7, 1))
+                dados = ler_csv(texto, configurar("lotofacil-2027"))
+                self.assertEqual((dados["jogos"], dados["arrecadacao"], dados["participantes"]), (2, 7, 1))
         with self.assertRaises(HTTPError) as erro:
             urlopen(url + "PAGAMENTOS.csv")
         self.assertEqual(erro.exception.code, 404)
+
+    def test_contrato_por_edicao(self):
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import patch
+        for nome in ("lotofacil-2027", "mega-2027", "modelo"):
+            c = configurar(nome)
+            preco = c["valor_jogo"]
+            agora = datetime.now(timezone.utc)
+            csv_bot = (f"A,B\nj,2\nr,{preco * 2}\np,1\ne,{nome}\nc,{int(preco*100)}"
+                       f"\nd,D-{c['data_limite_apostas']}\nt,")
+            dados = ler_csv(csv_bot + agora.isoformat(), c)
+            self.assertEqual(dados["jogos"], 2)
+            with patch("fedibolao.leitura.alertar") as alerta:
+                antigo = ler_csv(csv_bot + (agora - timedelta(days=2)).isoformat(), c)
+                alerta.assert_called_once()
+                self.assertEqual(dados["assinatura"], antigo["assinatura"])
+            for errado in (csv_bot.replace("j,2", "j,1"), csv_bot.replace(nome, "outro"),
+                           csv_bot.replace("c,", "c,9"), csv_bot.replace("D-", "X-"), "A,B\nj,2\n"):
+                with self.assertRaises(ValueError):
+                    ler_csv(errado + agora.isoformat(), c)
+
+    def test_limite_monitoramento(self):
+        from fedibolao.campanha import atrasos
+        from datetime import timedelta
+        c = configurar("mega-2027")
+        self.assertEqual(len(atrasos(c, c["abre"], c["abre"] + timedelta(days=20), {})), 4)

@@ -1,4 +1,4 @@
-# FediBolão 2.3
+# FediBolão 2.3.1
 
 Bot em Python para publicar no Fediverso via GoToSocial. O [workflow](.github/workflows/fedibolao.yml) vem **com a agenda de publicações pausada**. A execução manual simula por padrão. As datas e os preços dos exemplos são fictícios.
 
@@ -26,7 +26,7 @@ Use o [guia de instalação e operação](docs/planilhas.md) e o [modelo para Ap
 
 ### Aba BOT
 
-Use apenas dados públicos e agregados. A URL do CSV seleciona a aba. Exporte números sem símbolos de moeda ou separadores de milhar. Para centavos use ponto ou vírgula decimal. A arrecadação, quando presente, precisa cobrir os jogos informados.
+Use apenas dados públicos e agregados. A URL do CSV seleciona a aba. Exporte números sem símbolos de moeda ou separadores de milhar. Para centavos use ponto ou vírgula decimal. Jogos possíveis deve ser a parte inteira da divisão da arrecadação pelo preço unitário.
 
 | A | B |
 |---|---|
@@ -34,19 +34,19 @@ Use apenas dados públicos e agregados. A URL do CSV seleciona a aba. Exporte n�
 | Arrecadação | 750.00 |
 | Participantes | 42 |
 
-Com os cabeçalhos na linha 1, os valores ficam em B2, B3 e B4. Jogos exige inteiro não negativo. Participantes também exige inteiro quando preenchido. Remova as entradas opcionais de `celulas` ou deixe essas células vazias para omitir os indicadores do balanço.
+Os três YAML exigem B2 a B8. Antes de ativar, instale o script atualizado e exporte a prestação conforme o [guia de migração](docs/planilhas.md). Para CSV legado, somente em configuração própria, use `verificar_exportacao: false`. Isso dispensa os metadados e permite omitir arrecadação e participantes, sem monitoramento de sincronização.
 
 ## Operações manuais
 
 Marque **Autorizar envio real ou ativação da agenda** somente após conferir a simulação. Limpe a data de teste. Os logs, os inputs e o histórico do repositório podem ser públicos.
 
-- **campanha** aguarda o início. A primeira execução válida anuncia a abertura. Cada execução seguinte publica uma atualização ou confirma que não houve novidades. Qualquer mudança nos valores do CSV conta como atualização. O acréscimo de jogos aparece apenas se positivo.
+- **campanha** aguarda o início. A primeira execução válida anuncia a abertura. Cada execução seguinte publica uma atualização ou confirma que não houve novidades. Uma mudança nos indicadores lidos conta como atualização. O acréscimo de jogos aparece apenas se positivo.
 - **encerrar** antecipa o balanço final sem Pix. A edição fica encerrada. Normalmente, a primeira execução de campanha no limite de encerramento ou depois dele faz isso automaticamente. Sem agenda, é preciso executar manualmente.
 - **comunicado** envia o texto informado com o CW da edição, mesmo após o encerramento. Não consulta a planilha. O mesmo texto só é enviado uma vez por edição.
 
 O estado em `estados/<edicao>.json` guarda quantidade, assinatura do CSV e identificadores de publicação. Uma nova edição começa sem histórico. Repetir uma execução salva do Actions não repete o envio. Uma nova execução manual de campanha é um novo pedido de publicação.
 
-## Painel da versão 2.3
+## Painel da versão 2.3.1
 
 Em **Actions → FediBolão → Run workflow**, escolha a operação. Use a branch principal.
 

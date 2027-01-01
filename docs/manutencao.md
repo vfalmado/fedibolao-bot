@@ -13,3 +13,7 @@ Revise alterações em workflows antes de integrá-las. O repositório é públi
 Use tags imutáveis `vMAJOR.MINOR.PATCH`. Aumente o primeiro número para incompatibilidades, o segundo para funcionalidades compatíveis e o terceiro para correções. Mova as notas de “Não lançado” para a seção da versão no CHANGELOG e mantenha a seção vazia disponível.
 
 Após a aprovação dos testes da main, crie a release no GitHub com a tag apontando para o SHA testado. Inclua nas notas o link permanente do commit, o trecho correspondente do CHANGELOG e a execução dos testes. Confira o destino da tag e registre a validação nas issues do marco. Uma release não ativa publicações.
+
+## Execução da campanha
+
+A integração contínua concentra os testes Python e Node. Os dois fluxos usam cache pip por requirements.txt. Nas execuções agendadas com agenda vazia, o fluxo pula a preparação do Python e o processamento. O monitor verifica turnos com atraso de pelo menos uma hora nas últimas 48 horas. Consulte o histórico para períodos anteriores.

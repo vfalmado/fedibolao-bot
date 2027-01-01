@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+## 2.3.1
+
+- Script único para modelos e arquivos vazios, datas de recebimento e confirmação de fechamento e rateio.
+- Conferência dos jogos possíveis, da edição e da idade da prestação. Atualize o Apps Script e exporte a aba BOT antes de ativar uma edição.
+- Menos gravações nas planilhas, cache de dependências, testes concentrados na integração contínua e monitoramento limitado às últimas 48 horas.
+
 ## 2.3.0
 
 - Modelo de administração privada com prestação de contas separada, identificadores permanentes e auditoria de pagamentos por Pix.

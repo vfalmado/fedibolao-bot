@@ -16,7 +16,7 @@ def modelo(arquivo, **campos):
 
 
 def mensagem(c, dados, estado, hoje, final, simular):
-    campos = dict(nome=c["nome"], jogos=jogos(dados["jogos"]), hashtag=c["hashtag"],
+    campos = dict(jogos=jogos(dados["jogos"]), hashtag=c["hashtag"],
                   link="[planilha]" if simular else variavel("PLANILHA_LINK"))
     if final:
         extra = ""

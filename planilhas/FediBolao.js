@@ -29,11 +29,30 @@ function identificar(linhas, gerar) {
   }
 }
 
-function apurar(d) {
+function dia(valor) {
+  if (valor instanceof Date && Number.isFinite(+valor))
+    return Utilities.formatDate(valor, 'America/Sao_Paulo', 'yyyy-MM-dd')
+  const iso = String(valor).trim().replace(/^(\d\d)\/(\d\d)\/(\d{4})$/, '$3-$2-$1')
+  const data = new Date(iso + 'T00:00:00Z')
+  return /^\d{4}-\d\d-\d\d$/.test(iso) && Number.isFinite(+data) &&
+    data.toISOString().startsWith(iso) ? iso : ''
+}
+
+function janela(valor) {
+  const fim = dia(valor)
+  exigir(fim, 'Prazo inválido.')
+  const [ano, mes, n] = fim.split('-').map(Number)
+  const ultimo = new Date(Date.UTC(ano, mes - 1, 0)).getUTCDate()
+  const data = (m, d) => new Date(Date.UTC(ano, m, d)).toISOString().slice(0, 10)
+  return {inicio: data(mes - 2, Math.min(n, ultimo)), fecha: data(mes - 1, n - 4), fim}
+}
+
+function apurar(d, instante = new Date()) {
   exigir(d.CONFIG.length === 1, 'Informe uma única edição em CONFIG.')
   const [edicao, modalidade, valor, limite, decisao, motivo] = d.CONFIG[0]
   const preco = centavos(valor)
   exigir(/^[a-z0-9-]+$/.test(edicao) && modalidade && limite && preco, 'Revise edição, modalidade, prazo e preço.')
+  const prazo = janela(limite)
   const perfis = new Set()
   const pessoas = new Map()
   const auditoria = [['Origem', 'Registro', 'Revisar']]
@@ -54,7 +73,7 @@ function apurar(d) {
 
   const pix = new Set()
   let soma = 0, aporte = 0, pagamentos = 0, ordemAnterior = 0
-  for (const [ordem, id, tx, bruto, comprovante, conciliado, aviso] of
+  for (const [ordem, id, tx, bruto, comprovante, conciliado, aviso, , , recebido] of
        [...d.PAGAMENTOS].sort((a, b) => a[0] - b[0])) {
     exigir(Number.isSafeInteger(+ordem) && +ordem > ordemAnterior, 'Use uma ordem positiva única por transação.')
     ordemAnterior = +ordem
@@ -63,6 +82,11 @@ function apurar(d) {
     const n = centavos(bruto)
     if (!sim(comprovante) || !sim(conciliado) || !chave || !n) {
       falha('Pendente ou inválido')
+      continue
+    }
+    const data = dia(recebido)
+    if (!data || data < prazo.inicio || data > (id === 'APORTE' ? prazo.fim : prazo.fecha)) {
+      falha('Data inválida ou fora do período')
       continue
     }
     if (pix.has(chave)) {
@@ -148,7 +172,11 @@ function apurar(d) {
   const resultados = [['Indicador', 'Valor'], ['Prêmio líquido recebido', premio / 100],
     ['Decisão', distribuir ? 'Distribuir' : decisao === 'INVIAVEL' ? 'Inviável' : 'Aguardando decisão'],
     ['Total repassado', repassado / 100], ['Saldo de prêmios', (premio - repassado) / 100]]
-  const bot = [['Indicador', 'Valor'], ['Jogos', jogos], ['Arrecadação', total / 100], ['Participantes', qtd]]
+  const totais = Object.fromEntries(resumo)
+  const bot = [['Indicador', 'Valor'], ['Jogos', totais['Jogos possíveis']],
+    ['Arrecadação', totais.Arrecadação], ['Participantes', totais.Participantes],
+    ['Edição', edicao], ['Preço em centavos', preco], ['Prazo', 'D-' + prazo.fim],
+    ['Exportação UTC', instante.toISOString()]]
   return {
     interno: {RESUMO: resumo, SITUACAO: situacao, AUDITORIA: auditoria, RATEIO: privado, RESULTADOS: resultados},
     publico: {RESUMO: resumo, PARTICIPANTES: participantes, CONTRIBUICOES: contribuicoes,
@@ -159,6 +187,7 @@ function apurar(d) {
 // Adaptador para um projeto Apps Script vinculado à administração privada.
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('FediBolão')
+    .addItem('Vincular prestação de contas', 'vincular')
     .addItem('Preparar edição limpa', 'preparar')
     .addItem('Criar destino após restauração', 'criarDestino')
     .addItem('Recalcular administração', 'recalcular')
@@ -171,19 +200,26 @@ function onOpen() {
 function escrever(livro, nome, dados) {
   const aba = livro.getSheetByName(nome) || livro.insertSheet(nome)
   const n = dados.length, m = dados[0].length
-  if (aba.getMaxRows() < n) aba.insertRowsAfter(aba.getMaxRows(), n - aba.getMaxRows())
+  const expandir = aba.getMaxRows() < n
+  if (expandir) aba.insertRowsAfter(aba.getMaxRows(), n - aba.getMaxRows())
   const anterior = aba.getLastRow()
   const linhas = dados.map(l => l.map(x => typeof x === 'string' && /^\s*[=+\-]/.test(x) ? "'" + x : x))
-  aba.getRange(1, 1, n, m).setValues(linhas).setFontFamily('Arial').setFontSize(10)
-    .setVerticalAlignment('middle').setWrap(true)
+  aba.getRange(1, 1, n, m).setValues(linhas)
   if (anterior > n) aba.getRange(n + 1, 1, anterior - n, m).clearContent()
+  if (!anterior || expandir || (nome === 'BOT' && anterior < 8)) formatar(aba, nome, dados)
+}
+
+function formatar(aba, nome, dados) {
+  const n = aba.getMaxRows(), m = dados[0].length
+  aba.getRange(1, 1, n, m).setFontFamily('Arial').setFontSize(10)
+    .setVerticalAlignment('middle').setWrap(true)
   aba.setFrozenRows(1)
   aba.setTabColor(nome === 'BOT' ? '#C77D27' : '#126860')
   aba.setColumnWidths(1, m, 190)
   aba.setColumnWidth(1, 260)
   aba.setRowHeight(1, 36)
   aba.getRange(1, 1, 1, m).setBackground('#13334A').setFontColor('#FFFFFF').setFontWeight('bold')
-  if (n > 1) {
+  if (n > 1 && !(nome in ENTRADAS)) {
     aba.getRange(2, 1, n - 1, m).setBackground('#F0F7F6').setFontColor('#173951')
     const dinheiro = '"R$" #,##0.00'
     dados[0].forEach((h, i) => {
@@ -197,7 +233,11 @@ function escrever(livro, nome, dados) {
       indices.forEach(i => aba.getRange(i, 2).setNumberFormat(dinheiro))
       aba.setColumnWidth(2, 300)
     }
-    if (nome === 'BOT') aba.getRange('B3').setNumberFormat('0.00')
+    if (nome === 'BOT') {
+      aba.getRange('B3').setNumberFormat('0.00')
+      aba.getRange('B6').setNumberFormat('0')
+      aba.getRange('B7:B8').setNumberFormat('@')
+    }
   }
 }
 
@@ -249,7 +289,7 @@ function lerEntradas(livro) {
     const aba = livro.getSheetByName(nome)
     const [titulos, ...linhas] = aba.getDataRange().getValues()
     exigir(JSON.stringify(titulos) === JSON.stringify(campos), 'Confira as colunas de ' + nome)
-    if (nome === 'PARTICIPANTES' && linhas.length) {
+    if (nome === 'PARTICIPANTES' && linhas.some(l => l[0] && !l[2])) {
       identificar(linhas, () => Utilities.getUuid())
       aba.getRange(2, 3, linhas.length, 1).setValues(linhas.map(l => [l[2]]))
     }
@@ -258,13 +298,51 @@ function lerEntradas(livro) {
   return d
 }
 
+// A aba privada é copiada junto com o backup. Nunca faz parte da exportação.
+function selos(d, resultado, hoje, anteriores, confirmar) {
+  const [edicao, , preco, limite, decisao, motivo] = d.CONFIG[0]
+  const encerrado = hoje > janela(limite).fecha
+  const ids = resultado.interno.RATEIO.slice(1).map(([id, perfil]) => [id, perfil])
+  const participantes = JSON.stringify([edicao, centavos(preco), dia(limite), ids])
+  const divisao = JSON.stringify([decisao, motivo, resultado.publico.RESULTADOS[1], resultado.publico.RATEIO])
+  const aprovado = ['DISTRIBUIR', 'INVIAVEL'].includes(decisao)
+  exigir(!aprovado || (encerrado && resultado.publico.RESULTADOS[1][1] > 0), 'Confira o encerramento e o prêmio.')
+  if (!encerrado && !anteriores.some(Boolean)) return anteriores
+  const novos = [participantes, divisao].map((texto, i) => {
+    const hash = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, texto))
+    exigir(!anteriores[i] || anteriores[i] === hash, i ? 'Rateio aprovado alterado.' : 'Lista encerrada alterada.')
+    if (!anteriores[i] && (i ? aprovado : encerrado)) {
+      exigir(confirmar, 'Confira os dados e use Recalcular administração para confirmar o fechamento ou rateio.')
+      return hash
+    }
+    return anteriores[i] || ''
+  })
+  return novos
+}
+
+function processar(livro, confirmar) {
+  exigir(livro.getSpreadsheetTimeZone() === 'America/Sao_Paulo', 'Ajuste o fuso para São Paulo.')
+  const entradas = lerEntradas(livro)
+  const agora = new Date()
+  const resultado = apurar(entradas, agora)
+  const controle = livro.getSheetByName('_CONTROLE')
+  const antigos = controle ? controle.getRange('A1:B1').getValues()[0] : ['', '']
+  const novos = selos(entradas, resultado, dia(agora), antigos, confirmar)
+  if (novos.some((v, i) => v !== antigos[i])) {
+    const aba = controle || livro.insertSheet('_CONTROLE')
+    aba.getRange('A1:B1').setValues([novos])
+    aba.hideSheet()
+  }
+  for (const [nome, linhas] of Object.entries(resultado.interno)) escrever(livro, nome, linhas)
+  return resultado
+}
+
 function atualizar(publicar) {
   const lock = LockService.getDocumentLock()
   lock.waitLock(15000)
   try {
     const livro = privado()
-    const resultado = apurar(lerEntradas(livro))
-    for (const [nome, linhas] of Object.entries(resultado.interno)) escrever(livro, nome, linhas)
+    const resultado = processar(livro, !publicar)
     if (publicar) {
       const id = PropertiesService.getDocumentProperties().getProperty('destino')
       exigir(id && id !== livro.getId(), 'Confira o destino.')
@@ -279,7 +357,17 @@ function atualizar(publicar) {
   }
 }
 
-function recalcular() { atualizar(false) }
+function recalcular() {
+  const livro = privado()
+  const config = livro.getSheetByName('CONFIG').getRange('D2:E2').getValues()[0]
+  if (dia(new Date()) > janela(config[0]).fecha) {
+    const ui = SpreadsheetApp.getUi()
+    const aviso = 'Ao recalcular após o prazo, a lista de confirmados fica fixa. ' +
+      'Uma decisão final também fixa o rateio. Já conferiu os pagamentos e a decisão?'
+    if (ui.alert(aviso, ui.ButtonSet.YES_NO) !== ui.Button.YES) return
+  }
+  atualizar(false)
+}
 
 function exportar() {
   const ui = SpreadsheetApp.getUi()
@@ -290,12 +378,15 @@ function exportar() {
 
 function onEdit(e) {
   if (!e || !(e.range.getSheet().getName() in ENTRADAS)) return
+  const nome = e.range.getSheet().getName()
+  if (e.range.getNumColumns() === 1 &&
+      ((nome === 'PARTICIPANTES' && e.range.getColumn() === 2) ||
+       (nome === 'PAGAMENTOS' && [8, 9].includes(e.range.getColumn())))) return
   // Gatilho simples não usa Drive nem acessa o arquivo público.
   const lock = LockService.getDocumentLock()
   if (!lock.tryLock(3000)) return
   try {
-    const resultado = apurar(lerEntradas(e.source))
-    for (const [nome, linhas] of Object.entries(resultado.interno)) escrever(e.source, nome, linhas)
+    processar(e.source, false)
     SpreadsheetApp.flush()
   } catch (erro) {
     e.source.toast('Revise as entradas e recalcule. Os totais anteriores podem estar desatualizados.')
@@ -330,4 +421,22 @@ function agendarBackup() {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = {apurar, identificar, ENTRADAS, backup}
+if (typeof module !== 'undefined') module.exports = {apurar, identificar, ENTRADAS, backup, janela, selos}
+
+
+function vincular() {
+  const ui = SpreadsheetApp.getUi()
+  const admin = privado()
+  const pergunta = ui.prompt('Cole o link do arquivo de prestação de contas importado.')
+  if (pergunta.getSelectedButton() !== ui.Button.OK) return
+  const id = pergunta.getResponseText().match(/spreadsheets\/d\/([A-Za-z0-9_-]+)/)
+  exigir(id && id[1] !== admin.getId(), 'Confira a URL.')
+  const destino = SpreadsheetApp.openById(id[1])
+  exigir(admin.getSpreadsheetTimeZone() === 'America/Sao_Paulo',
+    'Ajuste o fuso da administração para São Paulo em Arquivo → Configurações.')
+  const abas = Object.keys(apurar(lerEntradas(admin)).publico)
+  exigir(destino.getSheets().length === abas.length && abas.every(a => destino.getSheetByName(a)), 'Confira as abas de destino.')
+  if (ui.alert('Vincular a ' + destino.getName() + '?', ui.ButtonSet.YES_NO) !== ui.Button.YES) return
+  PropertiesService.getDocumentProperties().setProperty('destino', id[1])
+  ui.alert('Destino vinculado. Confira os dados antes de recalcular.')
+}

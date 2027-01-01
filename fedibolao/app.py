@@ -10,6 +10,16 @@ from .textos import mensagem, simular_campanha
 from .transporte import conexoes, planilha, publicar
 
 
+def evento_agendado(c, agenda, agora, estado):
+    desde = datetime.fromisoformat(agenda["desde"]).astimezone(c["abre"].tzinfo)
+    faltas = atrasos(c, desde, agora, estado)
+    if faltas:
+        alertar(f"{c['edicao']} — sem confirmação após 60 min: " + ", ".join(faltas))
+    inicio = max(desde, agora.replace(hour=0, minute=0, second=0, microsecond=0))
+    horarios = list(turnos(c, inicio, agora))
+    return turno_id(horarios[-1]) if horarios else None
+
+
 def executar(agora=None):
     acao = os.getenv("ACAO") or "campanha"
     automatico = os.getenv("GITHUB_EVENT_NAME") == "schedule"
@@ -73,14 +83,9 @@ def executar(agora=None):
         if final:
             evento = "encerramento"
         elif automatico:
-            desde = datetime.fromisoformat(agenda["desde"]).astimezone(zona)
-            faltas = atrasos(c, desde, agora, estado)
-            if faltas:
-                alertar(f"{edicao} — sem confirmação após 60 min: " + ", ".join(faltas))
-            horarios = list(turnos(c, max(desde, agora.replace(hour=0, minute=0, second=0, microsecond=0)), agora))
-            if not horarios:
+            evento = evento_agendado(c, agenda, agora, estado)
+            if not evento:
                 return
-            evento = turno_id(horarios[-1])
         if evento in eventos:
             return
 

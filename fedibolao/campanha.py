@@ -50,11 +50,19 @@ def validar(c):
     if not isinstance(refs, dict) or "jogos" not in refs:
         raise ValueError("Configure celulas.jogos")
     for campo, ref in refs.items():
-        if campo not in ("jogos", "arrecadacao", "participantes") or not re.fullmatch(
-                r"[A-Z]{1,3}[1-9][0-9]{0,7}", str(ref)):
-            raise ValueError(f"Referência inválida em celulas.{campo}")
+        coordenadas(campo, ref)
     if len(set(refs.values())) != len(refs):
         raise ValueError("Células repetidas")
+
+
+def coordenadas(campo, ref):
+    m = re.fullmatch(r"([A-Z]{1,3})([1-9][0-9]{0,7})", str(ref))
+    if campo not in ("jogos", "arrecadacao", "participantes") or not m:
+        raise ValueError(f"Referência inválida em celulas.{campo}")
+    coluna = 0
+    for letra in m[1]:
+        coluna = coluna * 26 + ord(letra) - 64
+    return int(m[2]) - 1, coluna - 1
 
 
 def turnos(c, desde, agora):
@@ -74,6 +82,7 @@ def turno_id(instante):
 def atrasos(c, desde, agora, estado):
     if estado.get("encerrado") or not c["abre"] <= agora < c["fecha"]:
         return []
+    desde = max(desde, agora - timedelta(hours=48))
     feitos = set(estado.get("eventos", []))
     return [turno_id(t) for t in turnos(c, desde, agora - timedelta(minutes=60))
             if turno_id(t) not in feitos]

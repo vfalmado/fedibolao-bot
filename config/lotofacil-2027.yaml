@@ -12,3 +12,4 @@ celulas:
   jogos: B2
   arrecadacao: B3
   participantes: B4
+verificar_exportacao: true

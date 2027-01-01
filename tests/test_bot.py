@@ -95,7 +95,7 @@ class Campanha(unittest.TestCase):
             with self.assertRaises(ValueError):
                 leitura.ler_csv(csv, c)
         self.assertEqual(leitura.ler_csv("a,b\nj,0", c)["jogos"], 0)
-        self.assertEqual(leitura.ler_csv("a\n,,,,3", bot.configurar("mega-2027"))["jogos"], 3)
+        self.assertEqual(leitura.ler_csv("a\n,,,,3", {"celulas": {"jogos": "E2"}})["jogos"], 3)
 
     def test_manual(self):
         os.environ.update(GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_RUN_ID="123")

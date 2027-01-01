@@ -10,7 +10,7 @@ function dados() {
   }
 }
 
-const pix = (n, valor, id = 'P-1') => [n, id, 'pix-' + n, valor, 'sim', true, true, 'privado', 'sigilo']
+const pix = (n, valor, id = 'P-1') => [n, id, 'pix-' + n, valor, 'sim', true, true, 'privado', 'sigilo', '2027-08-20']
 const resumo = d => Object.fromEntries(apurar(d).publico.RESUMO)
 
 test('modelo limpo, preço inválido e identificadores estáveis', () => {
@@ -127,8 +127,10 @@ test('adaptador de planilhas grava apenas abas e colunas públicas no destino', 
   const gravado = {}
   const livro = (id, destino) => ({
     getId: () => id,
+    getSpreadsheetTimeZone: () => 'America/Sao_Paulo',
     getSheets: () => [],
     getSheetByName(nome) {
+      if (nome === '_CONTROLE') return null
       const range = new Proxy({}, {get: (_, chave) => (...args) => {
         if (chave === 'setValues' && destino) gravado[nome] = args[0]
         return range
@@ -141,6 +143,7 @@ test('adaptador de planilhas grava apenas abas e colunas públicas no destino', 
     }
   })
   const ctx = {
+    Utilities: {formatDate: () => '2027-08-22', ...util},
     SpreadsheetApp: {getActiveSpreadsheet: () => livro('privado', false),
       openById: () => livro('publico', true), flush() {}},
     DriveApp: {Access: {PRIVATE: 'restrito'}, getFileById: () => ({getSharingAccess: () => 'restrito'})},
@@ -148,6 +151,42 @@ test('adaptador de planilhas grava apenas abas e colunas públicas no destino', 
     LockService: {getDocumentLock: () => ({waitLock() {}, releaseLock() {}})}
   }
   vm.runInNewContext(readFileSync('planilhas/FediBolao.js', 'utf8') + '\natualizar(true)', ctx)
-  assert.deepEqual(JSON.parse(JSON.stringify(gravado)), apurar(d).publico)
+  assert.deepEqual(JSON.parse(JSON.stringify(gravado)), apurar(d, new Date(gravado.BOT[7][1])).publico)
   assert.doesNotMatch(JSON.stringify(gravado), /Nome privado|sigilo|pix-1|P-1/)
+})
+
+const util = {computeDigest: (_, s) => s, base64EncodeWebSafe: s => s, DigestAlgorithm: {}}
+test('datas civis, prazo inclusivo e aporte após o fechamento', () => {
+  const {janela} = require('../planilhas/FediBolao')
+  assert.equal(janela('31/12/2027').inicio, '2027-11-30')
+  assert.equal(janela('2028-03-31').inicio, '2028-02-29')
+  const d = dados()
+  d.PAGAMENTOS = ['', '2027-08-06', '31/02/2027', '2027-09-04', '2027-08-07', '03/09/2027',
+    '2027-09-08', '2027-09-07'].map((dia, i) => {
+    const p = i < 6 ? pix(i + 1, 4) : pix(i + 1, 2.5, 'APORTE')
+    p[9] = dia
+    return p
+  })
+  assert.equal(resumo(d).Arrecadação, 10.5)
+  assert.equal(apurar(d).interno.AUDITORIA.length, 6)
+})
+
+test('fechamento e aprovação persistem mesmo com repasses', () => {
+  global.Utilities = util
+  const {selos} = require('../planilhas/FediBolao')
+  const d = dados()
+  d.PAGAMENTOS = [pix(1, 4)]
+  const validar = (antigos, confirmar = true) => selos(d, apurar(d), '2027-09-04', antigos, confirmar)
+  assert.throws(() => validar([], false), /Recalcular/)
+  const fechamento = validar([])
+  d.PAGAMENTOS.push(pix(2, 4, 'P-2'))
+  assert.throws(() => validar(fechamento), /Lista/)
+  d.PAGAMENTOS.pop()
+  d.CONFIG[0][4] = 'DISTRIBUIR'
+  d.PREMIACOES = [['p', 100, true]]
+  const aprovado = validar(fechamento)
+  d.REPASSES.push(['P-1', 10, 'doc'])
+  assert.deepEqual(validar(aprovado), aprovado)
+  d.PREMIACOES[0][1] = 150
+  assert.throws(() => validar(aprovado), /Rateio/)
 })

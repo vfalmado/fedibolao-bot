@@ -1,6 +1,14 @@
-# FediBolão 2.3 • Controle financeiro
+# FediBolão 2.3.1 • Controle financeiro
 
 O [script](../planilhas/FediBolao.js) prepara dois arquivos por edição. A administração contém dados pessoais. A prestação de contas recebe apenas valores selecionados. O script não envia posts, não movimenta dinheiro e não compartilha o arquivo automaticamente.
+
+## Migração para 2.3.1 e uso dos modelos
+
+Faça uma cópia privada antes da migração. Em cada administração, ajuste o fuso para São Paulo e substitua o código em **Extensões → Apps Script** pelo arquivo completo do repositório ou pelo FediBolao.gs da pasta Modelos. Salve e recarregue. Para um par de modelos já criado, confira CONFIG e use **Vincular prestação de contas** com a URL do destino daquela edição. Preserve o vínculo se já estiver correto. O script substitui as fórmulas de resumo dos modelos por valores calculados na administração e exporta os mesmos totais para BOT.
+
+1. Confira o extrato e lance cada Pix manualmente. Preencha J com a data de recebimento (data da planilha, DD/MM/AAAA ou AAAA-MM-DD). O intervalo inclui o primeiro e o último dia do bolão. APORTE pode entrar até a data limite das apostas. Datas ausentes ou inválidas geram pendências. Os horários opcionais do YAML regulam o bot, a conferência de horas é manual.
+2. Após o último dia, confira inclusive os Pix lançados com atraso antes de confirmar **Recalcular administração**. Essa primeira confirmação fixa IDs e perfis elegíveis, edição, preço e prazo. Confirme novamente ao definir a decisão final sobre os prêmios. O rateio e o prêmio ficam fixos, e os repasses podem continuar. Os controles ficam na aba privada oculta _CONTROLE. Não a edite. Uma divergência bloqueia recálculo e exportação. Restaure os dados conferidos ou uma cópia anterior à decisão para corrigir um fechamento indevido.
+3. Use **Atualizar prestação de contas** após cada conferência. BOT B5 a B8 registram código da edição, preço em centavos, prazo com prefixo D- e instante UTC. O bot rejeita metadados divergentes. Ao ler uma exportação com mais de 24 horas, avisa sem impedir as atualizações periódicas. O instante fica fora da comparação dos totais. O aviso mede a idade do arquivo e não detecta Pix ainda não lançados.
 
 ## Primeira instalação
 
@@ -39,7 +47,7 @@ Use **Atualizar prestação de contas** para enviar uma fotografia dos dados, ap
 
 - RESUMO e PARTICIPANTES mostram totais, perfis, quantidades e valores. CONTRIBUICOES lista cada valor confirmado por perfil. O complemento aparece separado no resumo.
 - APOSTAS, RESULTADOS e RATEIO mostram respectivamente gastos, premiação e valores autorizados por perfil.
-- BOT contém apenas B2 (jogos possíveis), B3 (arrecadação confirmada incluindo aporte) e B4 (participantes únicos), além dos rótulos. Sem símbolos monetários ou agrupamento de milhares.
+- BOT contém B2 (jogos possíveis), B3 (arrecadação confirmada incluindo aporte) e B4 (participantes únicos), além dos rótulos. Sem símbolos monetários ou agrupamento de milhares.
 
 Revise todas as abas antes de liberar o destino como leitor por link. Em janela anônima, confira o arquivo público e o CSV e verifique que a administração e a pasta de backups negam acesso. Use apenas o ID do arquivo público e o gid da aba BOT em PLANILHA_CSV. Configure PLANILHA_LINK com o link da prestação de contas. Execute conexoes e uma simulação. A agenda é independente.
 
